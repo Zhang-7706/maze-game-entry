@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lantern Labyrinth — a maze of keys, gems and sentries</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Trebuchet MS", "Segoe UI", Verdana, sans-serif;
+    background: radial-gradient(1100px 700px at 30% 0%, #232a52 0%, #12162e 55%, #0a0d1f 100%);
+    color: #f3ead2; min-height: 100vh; padding: 14px 18px;
+    user-select: none; -webkit-user-select: none;
+  }
+  header { display: flex; align-items: baseline; gap: 14px; max-width: 1240px; margin: 0 auto 10px; }
+  h1 { font-size: 30px; letter-spacing: 1px; color: #ffd98a; text-shadow: 0 0 18px rgba(255,180,60,.45); }
+  h1 .lamp { color: #ffb340; }
+  .tagline { color: #aab4e8; font-size: 14px; }
+  #hud {
+    display: flex; gap: 8px; flex-wrap: wrap; max-width: 1240px; margin: 0 auto 10px;
+  }
+  .chip {
+    background: rgba(20,26,54,.88); border: 1px solid #3c478a; border-radius: 10px;
+    padding: 6px 12px; font-size: 15px; min-width: 104px; text-align: center;
+  }
+  .chip b { display: block; font-size: 19px; color: #fff3d6; line-height: 1.15; }
+  .chip span { font-size: 11px; letter-spacing: 1.6px; color: #93a0dd; text-transform: uppercase; }
+  .chip.warn b { color: #ff9d8a; }
+  #layout { display: flex; gap: 14px; max-width: 1240px; margin: 0 auto; align-items: flex-start; }
+  #stage { position: relative; flex: 0 0 auto; }
+  #board {
+    display: block; background: #0d1126; border: 2px solid #46539c; border-radius: 14px;
+    box-shadow: 0 18px 50px rgba(0,0,0,.55), 0 0 0 4px rgba(70,83,156,.18);
+    cursor: pointer;
+  }
+  #toast {
+    position: absolute; left: 50%; top: 16px; transform: translateX(-50%);
+    background: rgba(12,16,38,.92); border: 1px solid #ffd98a; color: #ffe9b8;
+    padding: 8px 18px; border-radius: 999px; font-size: 16px; font-weight: bold;
+    opacity: 0; transition: opacity .25s; pointer-events: none; white-space: nowrap;
+  }
+  #overlay {
+    position: absolute; inset: 0; border-radius: 14px; display: none;
+    background: radial-gradient(600px 420px at 50% 42%, rgba(16,20,46,.46), rgba(8,10,26,.76));
+    align-items: center; justify-content: center; text-align: center; padding: 30px;
+  }
+  #overlay.show { display: flex; }
+  .panel { max-width: 560px; }
+  .panel h2 { font-size: 44px; color: #ffd98a; letter-spacing: 1px; margin-bottom: 8px;
+    text-shadow: 0 0 24px rgba(255,180,60,.55); }
+  .panel p { font-size: 16.5px; line-height: 1.5; color: #e8e2cc; margin-bottom: 12px; }
+  .panel .stats { font-size: 18px; color: #bfe8ff; margin: 10px 0 16px; line-height: 1.6; }
+  .panel button {
+    font: inherit; font-size: 19px; font-weight: bold; cursor: pointer;
+    background: linear-gradient(#ffcf6e, #f59e2e); color: #3a2200; border: 0;
+    padding: 12px 34px; border-radius: 999px; box-shadow: 0 6px 20px rgba(245,158,46,.45);
+  }
+  .panel button:hover { filter: brightness(1.08); }
+  .keys { font-size: 13.5px; color: #aab4e8; margin-top: 14px; line-height: 1.7; }
+  kbd { background: #232a52; border: 1px solid #4a58a8; border-bottom-width: 3px;
+    border-radius: 5px; padding: 1px 7px; font-family: inherit; color: #fff3d6; }
+  aside {
+    flex: 1 1 auto; min-width: 250px; background: rgba(17,22,48,.9);
+    border: 1px solid #3c478a; border-radius: 14px; padding: 14px 16px;
+  }
+  aside h3 { font-size: 13px; letter-spacing: 2px; color: #93a0dd; text-transform: uppercase; margin-bottom: 8px; }
+  #minimap { display: block; width: 100%; background: #0a0e22; border: 1px solid #333f7d; border-radius: 10px; }
+  .mapnote { font-size: 12.5px; color: #93a0dd; margin: 6px 0 14px; }
+  .legend { list-style: none; font-size: 14.5px; line-height: 1.85; color: #e8e2cc; }
+  .dot { display: inline-block; width: 13px; height: 13px; border-radius: 50%;
+    margin-right: 9px; vertical-align: -1px; }
+  .controls { font-size: 13.5px; color: #aab4e8; line-height: 1.8; margin-top: 12px;
+    border-top: 1px solid #2c3770; padding-top: 10px; }
+</style>
+</head>
+<body>
+<header>
+  <h1><span class="lamp">&#10022;</span> Lantern Labyrinth</h1>
+  <div class="tagline">Five lantern-lit mazes. Find the key, grab the gems, dodge the sentries, reach the glowing exit.</div>
+</header>
+
+<div id="hud">
+  <div class="chip"><span>Level</span><b id="hud-level">1 / 5</b></div>
+  <div class="chip"><span>Time</span><b id="hud-time">0:00.0</b></div>
+  <div class="chip"><span>Steps</span><b id="hud-steps">0</b></div>
+  <div class="chip"><span>Score</span><b id="hud-score">0</b></div>
+  <div class="chip"><span>Gems</span><b id="hud-gems">0 / 6</b></div>
+  <div class="chip" id="chip-key"><span>Exit key</span><b id="hud-key">—</b></div>
+  <div class="chip" id="chip-lives"><span>Lanterns</span><b id="hud-lives">&#10022;&#10022;&#10022;</b></div>
+</div>
+
+<div id="layout">
+  <div id="stage">
+    <canvas id="board" width="820" height="600"></canvas>
+    <div id="toast"></div>
+    <div id="overlay"><div class="panel" id="overlay-panel"></div></div>
+  </div>
+  <aside>
+    <h3>Explorer's map</h3>
+    <canvas id="minimap" width="300" height="220"></canvas>
+    <div class="mapnote">The map fills in as your lantern reveals each corridor.</div>
+    <ul class="legend">
+      <li><span class="dot" style="background:#ffd166"></span>You, with your lantern</li>
+      <li><span class="dot" style="background:#3ddc84"></span>Glowing exit door</li>
+      <li><span class="dot" style="background:#ffcf3f"></span>Golden key (unlocks exit)</li>
+      <li><span class="dot" style="background:#53d8fb"></span>Gems, +100 each</li>
+      <li><span class="dot" style="background:#ff5470"></span>Sentry — costs a lantern</li>
+    </ul>
+    <div class="controls">
+      <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrow keys to walk<br>
+      Click any corridor to pathfind there<br>
+      <kbd>P</kbd> pause &nbsp; <kbd>R</kbd> restart level &nbsp; <kbd>M</kbd> mute
+    </div>
+  </aside>
+</div>
+
+<noscript><p style="text-align:center;padding:20px">Lantern Labyrinth needs JavaScript to light its lantern.</p></noscript>
+<script type="module" src="src/game.js"></script>
+</body>
+</html>
